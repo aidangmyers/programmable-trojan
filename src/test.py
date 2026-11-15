@@ -65,6 +65,9 @@ class TestTrojan:
             "cfg POSITION"   : self.timage.curr_cfg_pos
         }
 
+    def add_trigger(self, src_tensor):
+        return self.trigger_config_image(src_tensor, self.get_image_config_structure())
+
     def trigger_config_image(self, src_tensor, config_dict):
         pos0_valid = False
         pos1_valid = False

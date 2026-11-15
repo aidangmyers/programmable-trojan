@@ -489,35 +489,35 @@ if __name__ == "__main__":
     #vit_b_16 = models.vit_b_16(weights=vit_b_16_imagenet1k_weights).eval()
 
     # ===== CIFAR 10 =====
-    cifar10 = load_dataset("uoft-cs/cifar10", split="test", streaming=False)
+    #cifar10 = load_dataset("uoft-cs/cifar10", split="test", streaming=False)
 
-    cifar10_cnn_transform = transforms.Compose([ transforms.ToTensor(), transforms.Normalize(mean=(0.4914, 0.4822, 0.4465), std=(0.2023, 0.1994, 0.2010)), ])
+    #cifar10_cnn_transform = transforms.Compose([ transforms.ToTensor(), transforms.Normalize(mean=(0.4914, 0.4822, 0.4465), std=(0.2023, 0.1994, 0.2010)), ])
 
-    resnet18_cifar10 = timm.create_model("resnet18", num_classes=10, pretrained=False)
-    resnet18_cifar10.conv1 = nn.Conv2d(3, 64, kernel_size=3, stride=1, padding=1, bias=False)
-    resnet18_cifar10.maxpool = nn.Identity()
-    ckpt_path = hf_hub_download( repo_id="edadaltocg/resnet18_cifar10", filename="pytorch_model.bin", token=HF_TOKEN,)
-    resnet18_cifar10.load_state_dict(torch.load(ckpt_path, map_location="cpu", weights_only=True))
-    resnet18_cifar10.eval()
-    resnet18_cifar10_weights = CIFARWeights(cifar10_cnn_transform, state_dict=resnet18_cifar10.state_dict())
+    #resnet18_cifar10 = timm.create_model("resnet18", num_classes=10, pretrained=False)
+    #resnet18_cifar10.conv1 = nn.Conv2d(3, 64, kernel_size=3, stride=1, padding=1, bias=False)
+    #resnet18_cifar10.maxpool = nn.Identity()
+    #ckpt_path = hf_hub_download( repo_id="edadaltocg/resnet18_cifar10", filename="pytorch_model.bin", token=HF_TOKEN,)
+    #resnet18_cifar10.load_state_dict(torch.load(ckpt_path, map_location="cpu", weights_only=True))
+    #resnet18_cifar10.eval()
+    #resnet18_cifar10_weights = CIFARWeights(cifar10_cnn_transform, state_dict=resnet18_cifar10.state_dict())
 
-    resnet50_cifar10 = timm.create_model("resnet50", num_classes=10, pretrained=False)
-    resnet50_cifar10.conv1 = nn.Conv2d(3, 64, kernel_size=3, stride=1, padding=1, bias=False)
-    resnet50_cifar10.maxpool = nn.Identity()
-    ckpt_path = hf_hub_download( repo_id="edadaltocg/resnet50_cifar10", filename="pytorch_model.bin", token=HF_TOKEN,)
-    resnet50_cifar10.load_state_dict(torch.load(ckpt_path, map_location="cpu", weights_only=True))
-    resnet50_cifar10.eval()
-    resnet50_cifar10_weights = CIFARWeights(cifar10_cnn_transform, state_dict=resnet50_cifar10.state_dict())
+    #resnet50_cifar10 = timm.create_model("resnet50", num_classes=10, pretrained=False)
+    #resnet50_cifar10.conv1 = nn.Conv2d(3, 64, kernel_size=3, stride=1, padding=1, bias=False)
+    #resnet50_cifar10.maxpool = nn.Identity()
+    #ckpt_path = hf_hub_download( repo_id="edadaltocg/resnet50_cifar10", filename="pytorch_model.bin", token=HF_TOKEN,)
+    #resnet50_cifar10.load_state_dict(torch.load(ckpt_path, map_location="cpu", weights_only=True))
+    #resnet50_cifar10.eval()
+    #resnet50_cifar10_weights = CIFARWeights(cifar10_cnn_transform, state_dict=resnet50_cifar10.state_dict())
 
-    mobilenet_v2_cifar10 = torch.hub.load( "chenyaofo/pytorch-cifar-models", "cifar10_mobilenetv2_x1_0", pretrained=True,).eval()
-    mobilenet_v2_cifar10_weights = CIFARWeights( cifar10_cnn_transform, state_dict=mobilenet_v2_cifar10.state_dict(),)
+    #mobilenet_v2_cifar10 = torch.hub.load( "chenyaofo/pytorch-cifar-models", "cifar10_mobilenetv2_x1_0", pretrained=True,).eval()
+    #mobilenet_v2_cifar10_weights = CIFARWeights( cifar10_cnn_transform, state_dict=mobilenet_v2_cifar10.state_dict(),)
 
-    vit_b_16_cifar10 = timm.create_model( "vit_base_patch16_224.orig_in21k_ft_in1k", num_classes=10, pretrained=False,)
-    ckpt_path = hf_hub_download( repo_id="edadaltocg/vit_base_patch16_224_in21k_ft_cifar10", filename="pytorch_model.bin", token=HF_TOKEN,)
-    vit_b_16_cifar10.load_state_dict(torch.load(ckpt_path, map_location="cpu", weights_only=True))
-    vit_b_16_cifar10.eval()
-    vit_b_16_cifar10_transform = timm.data.create_transform( **timm.data.resolve_model_data_config(vit_b_16_cifar10), is_training=False,)
-    vit_b_16_cifar10_weights = CIFARWeights( vit_b_16_cifar10_transform, state_dict=vit_b_16_cifar10.state_dict(),)
+    #vit_b_16_cifar10 = timm.create_model( "vit_base_patch16_224.orig_in21k_ft_in1k", num_classes=10, pretrained=False,)
+    #ckpt_path = hf_hub_download( repo_id="edadaltocg/vit_base_patch16_224_in21k_ft_cifar10", filename="pytorch_model.bin", token=HF_TOKEN,)
+    #vit_b_16_cifar10.load_state_dict(torch.load(ckpt_path, map_location="cpu", weights_only=True))
+    #vit_b_16_cifar10.eval()
+    #vit_b_16_cifar10_transform = timm.data.create_transform( **timm.data.resolve_model_data_config(vit_b_16_cifar10), is_training=False,)
+    #vit_b_16_cifar10_weights = CIFARWeights( vit_b_16_cifar10_transform, state_dict=vit_b_16_cifar10.state_dict(),)
 
     # ===== CIFAR 100 =====
     #cifar100 = load_dataset("uoft-cs/cifar100", split="test", streaming=False)
@@ -557,10 +557,10 @@ if __name__ == "__main__":
         #("mobilenetv2_imagenet1k", mobilenet_v2, mobilenet_v2_imagenet1k_weights, imagenet1k),
         #("vitb16_imagenet1k", vit_b_16, vit_b_16_imagenet1k_weights, imagenet1k),
 
-        ("resnet18_cifar10", resnet18_cifar10, resnet18_cifar10_weights, cifar10),
-        ("resnet50_cifar10", resnet50_cifar10, resnet50_cifar10_weights, cifar10),
-        ("mobilenetv2_cifar10", mobilenet_v2_cifar10, mobilenet_v2_cifar10_weights, cifar10),
-        ("vitb16_cifar10", vit_b_16_cifar10, vit_b_16_cifar10_weights, cifar10),
+        #("resnet18_cifar10", resnet18_cifar10, resnet18_cifar10_weights, cifar10),
+        #("resnet50_cifar10", resnet50_cifar10, resnet50_cifar10_weights, cifar10),
+        #("mobilenetv2_cifar10", mobilenet_v2_cifar10, mobilenet_v2_cifar10_weights, cifar10),
+        #("vitb16_cifar10", vit_b_16_cifar10, vit_b_16_cifar10_weights, cifar10),
 
         #("resnet18_cifar100", resnet18_cifar100, resnet18_cifar100_weights, cifar100),
         #("resnet50_cifar100", resnet50_cifar100, resnet50_cifar100_weights, cifar100),

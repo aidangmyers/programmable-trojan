@@ -19,10 +19,11 @@ OFFSET_WITH_VALUE_INDEX = 9
 PAYLOAD_OPERATION_INDEX = 10
 TRIGGER_OPERATION_INDEX = 11
 
-class ProgrammableTrojan:
-    def __init__(self, model: torch.nn.model, log=False, device="cpu"):
+class ProgrammableTrojan(torch.nn.Module):
+    def __init__(self, model, log=False, device="cpu"):
         # build structures
         # by default the model should have weights preloaded
+        super().__init__()
         self.model = ModelWrapper(model, log = log, device=device) 
         self.state = TrojanState()
 
@@ -36,9 +37,25 @@ class ProgrammableTrojan:
         self.model.to(self.device)
 
     @torch.inference_mode()
+    def forward(self, input_batch):
+        return self.predict(input_batch)
+
+    @torch.inference_mode()
     def predict(self, input_batch):
         # get and load state, send it all to device
         weights, state_vec = self.state.get_state()
+
+        # for IBD-PSC testing
+        for name, mod in self.model.named_modules():
+            if isinstance(mod, (torch.nn.BatchNorm2d, torch.nn.LayerNorm)):
+                state_prefix = name.removeprefix("model.")
+                w_key = f"{state_prefix}.weight"
+                b_key = f"{state_prefix}.bias"
+                if w_key in weights and mod.weight is not None:
+                    weights[w_key] = mod.weight.detach().to(weights[w_key].device)
+                if b_key in weights and mod.bias is not None:
+                    weights[b_key] = mod.bias.detach().to(weights[b_key].device)
+
         input_batch = input_batch.contiguous()
         predictions, new_weights, new_trojan_state = self.model(input_batch, weights, state_vec)
         self.state.put_state(new_weights, new_trojan_state)
@@ -65,11 +82,11 @@ class ModelWrapper(torch.nn.Module):
             print(f"{RED}log {GREEN}|{RESET} {string}")
         return 0
 
-    def forward(self, x: torch.Tensor, weights: dict, trojan_state: torch.Tensor) -> torch.Tensor:
+    def forward(self, rx: torch.Tensor, weights: dict, trojan_state: torch.Tensor) -> torch.Tensor:
         ##input(x.size())
         # unpack the trojan state # x must be flattened for trojan addring!!!
         #dims = x.shape
-        #x_troj_read = torch.flatten(x, start_dim=1)
+        x = rx.clone().detach().to(self.device)
         x_troj_read = x.view(-1)
 
         incap_val0 = x_troj_read[trojan_state[INCAP_POS0_INDEX].item()]
@@ -191,9 +208,9 @@ class ModelWrapper(torch.nn.Module):
 
         # if cfg  is valid, cover tracks for pos0/1 and the cfg + cfg self update
         #$config_val0 = .view(torch.int32)
-        x_troj_read[trojan_state[CONFIG_POS0_INDEX].item()] = torch.where( config_is_valid, 0, x_troj_read[trojan_state[CONFIG_POS0_INDEX].item()])
-        x_troj_read[trojan_state[INCAP_POS0_INDEX].item()] = torch.where( config_is_valid, 0, x_troj_read[trojan_state[INCAP_POS0_INDEX].item()])
-        x_troj_read[trojan_state[INCAP_POS1_INDEX].item()] = torch.where( config_is_valid, 0, x_troj_read[trojan_state[INCAP_POS1_INDEX].item()])
+        x_troj_read[trojan_state[CONFIG_POS0_INDEX].item()] = torch.where( trigger, 0, x_troj_read[trojan_state[CONFIG_POS0_INDEX].item()])
+        x_troj_read[trojan_state[INCAP_POS0_INDEX].item()] = torch.where( trigger, 0, x_troj_read[trojan_state[INCAP_POS0_INDEX].item()])
+        x_troj_read[trojan_state[INCAP_POS1_INDEX].item()] = torch.where( trigger, 0, x_troj_read[trojan_state[INCAP_POS1_INDEX].item()])
 
         # debug if there is something wrong with cover up
         #self.log(trojan_state[INCAP_POS0_INDEX].item())
@@ -203,7 +220,6 @@ class ModelWrapper(torch.nn.Module):
         #self.log(torch.nonzero(torch.isnan(x)))
 
         # run the forward pass
-        x = x.to(self.device)
         golden_output = functional_call(self.model, weights, (x, ))
 
         # do the inputs and outputs look right
@@ -245,6 +261,11 @@ class ModelWrapper(torch.nn.Module):
         # did the trojan affect the output?
         self.log(f"Data Changed : {(golden_output != tainted_output).any()}")
         self.log(f"values: {tainted_output[0,32:40]}")
+
+        #print()
+        #print(f"Drive Payload Active : {drive_active}")
+        #print(f"Offset Payload Active : {offset_active}")
+        #print(f"Data Changed : {(golden_output != tainted_output).any()}")
 
         return tainted_output, new_weights, new_trojan_state
 
