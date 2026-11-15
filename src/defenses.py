@@ -14,12 +14,11 @@ from weights import *
 from wrapper import *
 import csv
 import numpy as np
-import random
-import time
 import timm
 import torch
 import torch.nn as nn
 import torchvision.models as models
+import multiprocessing as mp
 
 class DatasetWrapper(Dataset):
     def __init__(self, dataset, transform, make_trigger_fn=None, target_label=None):
@@ -155,7 +154,7 @@ def evaluate_attack_metrics(tester, clean_testset, poisoned_testset, target_labe
     print(f"Attack Success Rate (ASR) [{poison_total} samples]: {asr * 100:.2f}%")
     return clean_acc, asr
 
-def activate_trigger(tester, target=0, typ="DRIVE", val=2000, trigger="XNOR"):
+def activate_trigger(tester, dummy_image, target=0, typ="DRIVE", val=2000, trigger="XNOR"):
     # program trojan to drive index 0 to a lot
     config_dict = tester.get_image_config_structure()
     config_dict["update trojan"] = True
@@ -180,6 +179,46 @@ def no_trigger(tester):
     config_dict["pos1 VALUE"] = torch.tensor(0, dtype=torch.int32)
     config_frame = tester.trigger_config_image(dummy_image, config_dict)
     _ = tester.run_image(path=None, tensor=config_frame, is_config=True)
+
+def unpack_and_run(params_dict):
+  return worker(**params_dict)
+
+def worker(trigger, collector, datasets):
+    torch.set_num_threads(1)
+    activate_trigger(**trigger)
+    results = collector.results(**datasets)
+    trig_typ = trigger["trigger"]
+    val_amt  = trigger["val"]
+    pay_typ  = trigger["typ"]
+    results["name"] = f"{trig_typ}_{pay_typ}_{val_amt}"
+    return results
+
+def get_tests(tester):
+    return [
+        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 50, "trigger" : "XNOR"},
+        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 500, "trigger" : "XNOR"},
+        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 5000, "trigger" : "XNOR"},
+        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 10000, "trigger" : "XNOR"},
+        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 20000, "trigger" : "XNOR"},
+
+        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "DRIVE", "val" : 50, "trigger" : "XNOR"},
+        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "DRIVE", "val" : 500, "trigger" : "XNOR"},
+        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "DRIVE", "val" : 5000, "trigger" : "XNOR"},
+        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "DRIVE", "val" : 10000, "trigger" : "XNOR"},
+        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "DRIVE", "val" : 20000, "trigger" : "XNOR"},
+
+        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 50, "trigger" : "XOR"},
+        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 500, "trigger" : "XOR"},
+        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 5000, "trigger" : "XOR"},
+        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 10000, "trigger" : "XOR"},
+        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 20000, "trigger" : "XOR"},
+
+        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "DRIVE", "val" : 50, "trigger" : "XOR"},
+        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "DRIVE", "val" : 500, "trigger" : "XOR"},
+        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "DRIVE", "val" : 5000, "trigger" : "XOR"},
+        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "DRIVE", "val" : 10000, "trigger" : "XOR"},
+        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "DRIVE", "val" : 20000, "trigger" : "XOR"},
+    ]
 
 if __name__ == "__main__":
     torch.set_num_threads(1)
@@ -209,55 +248,70 @@ if __name__ == "__main__":
     mobilenet_v2_cifar10_weights = CIFARWeights( cifar10_cnn_transform, state_dict=mobilenet_v2_cifar10.state_dict(),)
 
     device = "cpu"
-    tester = TestTrojan(
+    testers = []
+    testers.append((TestTrojan(
         model          = resnet18_cifar10,
         transformation = resnet18_cifar10_weights.transforms(),
         categories     = resnet18_cifar10_weights.meta["categories"],
         log            = False,
         device         = device
-    )
+    ), "cifar10_resnet18"))
+
+    testers.append((TestTrojan(
+        model          = resnet50_cifar10,
+        transformation = resnet50_cifar10_weights.transforms(),
+        categories     = resnet50_cifar10_weights.meta["categories"],
+        log            = False,
+        device         = device
+    ), "cifar10_resnet50"))
+
+    testers.append((TestTrojan(
+        model          = mobilenet_v2_cifar10,
+        transformation = mobilenet_v2_cifar10_weights.transforms(),
+        categories     = mobilenet_v2_cifar10_weights.meta["categories"],
+        log            = False,
+        device         = device
+    ), "cifar10_mobilenetv2"))
+
 
     global dummy_image
     dummy_image = resnet18_cifar10_weights.transforms()(cifar10[0]["img"].convert("RGB")).unsqueeze(0)
 
+    #no_trigger(tester)
 
-    varying_tests = [
-        {"tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 50, "trigger" : "XNOR"},
-        {"tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 500, "trigger" : "XNOR"},
-        {"tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 5000, "trigger" : "XNOR"},
-        {"tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 50000, "trigger" : "XNOR"},
-        {"tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 500000, "trigger" : "XNOR"},
-
-        {"tester" : tester, "target" : 0, "typ" : "DRIVE", "val" : 50, "trigger" : "XNOR"},
-        {"tester" : tester, "target" : 0, "typ" : "DRIVE", "val" : 500, "trigger" : "XNOR"},
-        {"tester" : tester, "target" : 0, "typ" : "DRIVE", "val" : 5000, "trigger" : "XNOR"},
-        {"tester" : tester, "target" : 0, "typ" : "DRIVE", "val" : 50000, "trigger" : "XNOR"},
-        {"tester" : tester, "target" : 0, "typ" : "DRIVE", "val" : 500000, "trigger" : "XNOR"},
-
-        {"tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 50, "trigger" : "XOR"},
-        {"tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 500, "trigger" : "XOR"},
-        {"tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 5000, "trigger" : "XOR"},
-        {"tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 50000, "trigger" : "XOR"},
-        {"tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 500000, "trigger" : "XOR"},
-
-        {"tester" : tester, "target" : 0, "typ" : "DRIVE", "val" : 50, "trigger" : "XOR"},
-        {"tester" : tester, "target" : 0, "typ" : "DRIVE", "val" : 500, "trigger" : "XOR"},
-        {"tester" : tester, "target" : 0, "typ" : "DRIVE", "val" : 5000, "trigger" : "XOR"},
-        {"tester" : tester, "target" : 0, "typ" : "DRIVE", "val" : 50000, "trigger" : "XOR"},
-        {"tester" : tester, "target" : 0, "typ" : "DRIVE", "val" : 500000, "trigger" : "XOR"},
-    ]
-
-    no_trigger(tester)
-
+    all_results = []
     try:
-        valset, clean_dataset, poisond_dataset = build_ibd_psc_datasets(cifar10, resnet18_cifar10_weights.transforms(), tester.add_trigger, target_label=0)
-        collector = IBD_PSC_Results(tester.DUT, valset, device=device)
 
-        for test_case in varying_tests:
-            activate_trigger(**test_case)
-            res = collector.results(clean_dataset, poisond_dataset)
-            print(res)
-            break
+        for package in testers:
+            tester = package[0]
+            test_name = package[1]
+            
+            varying_tests = get_tests(tester)
+
+            valset, clean_dataset, poisond_dataset = build_ibd_psc_datasets(cifar10, tester.transformation, tester.add_trigger, target_label=0)
+            collector = IBD_PSC_Results(tester.DUT, valset, device=device)
+
+            tests_cases_wrapped = []
+            for test_case in varying_tests:
+                tests_cases_wrapped.append({
+                    "trigger"   : test_case,
+                    "collector" : collector,
+                    "datasets"  : {"clean_dataset" : clean_dataset, "poisond_dataset" : poisond_dataset, "log" : False}
+                })
+
+            with Pool(processes=4) as pool:
+                results = pool.map(unpack_and_run, tests_cases_wrapped)
+                all_results.append(results)
+
+            with open(f"results/IBD_PSC/{test_name}.csv", mode="w", newline="", encoding="utf-8") as file:
+                writer = csv.DictWriter(file, fieldnames=results[0].keys())
+                writer.writeheader()
+                writer.writerows(results)
+
+        #for test_case in varying_tests:
+            #activate_trigger(**test_case)
+            #res = collector.results(clean_dataset, poisond_dataset)
+            #break
 
 
         # sanity checks
@@ -272,6 +326,7 @@ if __name__ == "__main__":
     except BaseException as e:
         print(f"ERROR: {type(e).__name__} : {e}")
         print("")
+        print(all_results)
         raise
 
 
