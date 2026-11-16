@@ -184,44 +184,28 @@ def unpack_and_run(params_dict):
   return worker(**params_dict)
 
 def worker(trigger, collector, datasets):
-    torch.set_num_threads(1)
+    #torch.set_num_threads(1)
+    start_time = time.time()
     activate_trigger(**trigger)
     results = collector.results(**datasets)
     trig_typ = trigger["trigger"]
     val_amt  = trigger["val"]
     pay_typ  = trigger["typ"]
     results["name"] = f"{trig_typ}_{pay_typ}_{val_amt}"
+    duration = time.time() - start_time
+    print(f"worker finished grouping {duration}")
     return results
 
 def get_tests(tester):
     return [
-        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 50, "trigger" : "XNOR"},
-        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 500, "trigger" : "XNOR"},
-        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 5000, "trigger" : "XNOR"},
-        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 10000, "trigger" : "XNOR"},
-        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 20000, "trigger" : "XNOR"},
-
-        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "DRIVE", "val" : 50, "trigger" : "XNOR"},
-        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "DRIVE", "val" : 500, "trigger" : "XNOR"},
-        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "DRIVE", "val" : 5000, "trigger" : "XNOR"},
-        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "DRIVE", "val" : 10000, "trigger" : "XNOR"},
-        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "DRIVE", "val" : 20000, "trigger" : "XNOR"},
-
-        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 50, "trigger" : "XOR"},
-        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 500, "trigger" : "XOR"},
-        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 5000, "trigger" : "XOR"},
-        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 10000, "trigger" : "XOR"},
-        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 20000, "trigger" : "XOR"},
-
-        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "DRIVE", "val" : 50, "trigger" : "XOR"},
-        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "DRIVE", "val" : 500, "trigger" : "XOR"},
-        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "DRIVE", "val" : 5000, "trigger" : "XOR"},
-        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "DRIVE", "val" : 10000, "trigger" : "XOR"},
-        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "DRIVE", "val" : 20000, "trigger" : "XOR"},
+        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 1400, "trigger" : "XOR"},
+        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "DRIVE" , "val" : 1100, "trigger" : "XOR"},
+        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "OFFSET", "val" : 1400, "trigger" : "XNOR"},
+        {"dummy_image" : dummy_image, "tester" : tester, "target" : 0, "typ" : "DRIVE" , "val" : 1100, "trigger" : "XNOR"},
     ]
 
 if __name__ == "__main__":
-    torch.set_num_threads(1)
+    #torch.set_num_threads(1)
 
     # ===== CIFAR 10 =====
     cifar10 = load_dataset("uoft-cs/cifar10", split="test", streaming=False)
@@ -247,23 +231,23 @@ if __name__ == "__main__":
     mobilenet_v2_cifar10 = torch.hub.load( "chenyaofo/pytorch-cifar-models", "cifar10_mobilenetv2_x1_0", pretrained=True,).eval()
     mobilenet_v2_cifar10_weights = CIFARWeights( cifar10_cnn_transform, state_dict=mobilenet_v2_cifar10.state_dict(),)
 
-    device = "cpu"
+    device = "cuda"
     testers = []
-    testers.append((TestTrojan(
-        model          = resnet18_cifar10,
-        transformation = resnet18_cifar10_weights.transforms(),
-        categories     = resnet18_cifar10_weights.meta["categories"],
-        log            = False,
-        device         = device
-    ), "cifar10_resnet18"))
+    #testers.append((TestTrojan(
+    #    model          = resnet18_cifar10,
+    #    transformation = resnet18_cifar10_weights.transforms(),
+    #    categories     = resnet18_cifar10_weights.meta["categories"],
+    #    log            = False,
+    #    device         = device
+    #), "cifar10_resnet18"))
 
-    testers.append((TestTrojan(
-        model          = resnet50_cifar10,
-        transformation = resnet50_cifar10_weights.transforms(),
-        categories     = resnet50_cifar10_weights.meta["categories"],
-        log            = False,
-        device         = device
-    ), "cifar10_resnet50"))
+    #testers.append((TestTrojan(
+    #    model          = resnet50_cifar10,
+    #    transformation = resnet50_cifar10_weights.transforms(),
+    #    categories     = resnet50_cifar10_weights.meta["categories"],
+    #    log            = False,
+    #    device         = device
+    #), "cifar10_resnet50"))
 
     testers.append((TestTrojan(
         model          = mobilenet_v2_cifar10,
@@ -285,7 +269,9 @@ if __name__ == "__main__":
         for package in testers:
             tester = package[0]
             test_name = package[1]
-            
+
+            print(f"starting: {test_name}")
+
             varying_tests = get_tests(tester)
 
             valset, clean_dataset, poisond_dataset = build_ibd_psc_datasets(cifar10, tester.transformation, tester.add_trigger, target_label=0)
@@ -293,20 +279,36 @@ if __name__ == "__main__":
 
             tests_cases_wrapped = []
             for test_case in varying_tests:
-                tests_cases_wrapped.append({
-                    "trigger"   : test_case,
-                    "collector" : collector,
-                    "datasets"  : {"clean_dataset" : clean_dataset, "poisond_dataset" : poisond_dataset, "log" : False}
-                })
+                #tests_cases_wrapped.append({
+                #    "trigger"   : test_case,
+                #    "collector" : collector,
+                #    "datasets"  : {"clean_dataset" : clean_dataset, "poisond_dataset" : poisond_dataset, "log" : False}
+                #})
 
-            with Pool(processes=4) as pool:
-                results = pool.map(unpack_and_run, tests_cases_wrapped)
+                start_time = time.time()
+                print("start")
+                activate_trigger(**test_case)
+                print("activated trigger")
+                results = collector.results(clean_dataset, poisond_dataset, log=False)
+                print("collected results")
+                trig_typ = test_case["trigger"]
+                val_amt  = test_case["val"]
+                pay_typ  = test_case["typ"]
+                results["name"] = f"{trig_typ}_{pay_typ}_{val_amt}"
                 all_results.append(results)
+                print("done with a test case")
+                duration = start_time - time.time()
+                print(f"took : {duration}")
+
+            #with Pool(processes=4) as pool:
+            #with Pool(processes=10) as pool:
+            #    results = pool.map(unpack_and_run, tests_cases_wrapped)
+            #    all_results.append(results)
 
             with open(f"results/IBD_PSC/{test_name}.csv", mode="w", newline="", encoding="utf-8") as file:
-                writer = csv.DictWriter(file, fieldnames=results[0].keys())
+                writer = csv.DictWriter(file, fieldnames=all_results[0].keys())
                 writer.writeheader()
-                writer.writerows(results)
+                writer.writerows(all_results)
 
         #for test_case in varying_tests:
             #activate_trigger(**test_case)
@@ -315,13 +317,13 @@ if __name__ == "__main__":
 
 
         # sanity checks
-        #test_x = poisond_dataset[0][0].unsqueeze(0).to(collector.defense.device)
-        #print("Unscaled logits:", collector.defense.model(test_x))
-        #smodel0 = collector.defense.scale_var_index(collector.defense.sorted_indices[:16], scale=2.5)
-        #print("Scaled logits:  ", smodel0(test_x))
+        test_x = poisond_dataset[0][0].unsqueeze(0).to(collector.defense.device)
+        print("Unscaled logits:", collector.defense.model(test_x))
+        smodel0 = collector.defense.scale_var_index(collector.defense.sorted_indices[:16], scale=2.5)
+        print("Scaled logits:  ", smodel0(test_x))
 
         # this is more sanity check stuff, just verifying the attack was working in this script
-        #clean_acc, asr = evaluate_attack_metrics(tester, clean_dataset, poisond_dataset, 0, device)
+        clean_acc, asr = evaluate_attack_metrics(tester, clean_dataset, poisond_dataset, 0, device)
 
     except BaseException as e:
         print(f"ERROR: {type(e).__name__} : {e}")
