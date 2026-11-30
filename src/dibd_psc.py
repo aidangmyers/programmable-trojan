@@ -33,7 +33,8 @@ class DatasetWrapper(Dataset):
     def __getitem__(self, idx):
         item = self.dataset[idx]
         x_norm = self.transform(item["img"].convert("RGB"))
-        label = int(item["label"])
+        #label = int(item["label"])
+        label = int(item["fine_label"])
 
         if self.make_trigger_fn is not None:
             x_norm = self.make_trigger_fn(x_norm)
@@ -53,7 +54,8 @@ def build_ibd_psc_datasets( dataset, transform, make_trigger_fn, target_label: i
     valset = Subset(clean_base, val_indices)
     clean_testset = Subset(clean_base, test_indices)
 
-    non_target_test_indices = [ i for i in test_indices if int(dataset[i]["label"]) != target_label ]
+    #non_target_test_indices = [ i for i in test_indices if int(dataset[i]["label"]) != target_label ]
+    non_target_test_indices = [ i for i in test_indices if int(dataset[i]["fine_label"]) != target_label ]
     poisoned_base = DatasetWrapper(
         dataset,
         transform=transform,
@@ -241,21 +243,21 @@ if __name__ == "__main__":
     #    device         = device
     #), "cifar10_resnet18"))
 
-    #testers.append((TestTrojan(
-    #    model          = resnet50_cifar10,
-    #    transformation = resnet50_cifar10_weights.transforms(),
-    #    categories     = resnet50_cifar10_weights.meta["categories"],
-    #    log            = False,
-    #    device         = device
-    #), "cifar10_resnet50"))
-
     testers.append((TestTrojan(
-        model          = mobilenet_v2_cifar10,
-        transformation = mobilenet_v2_cifar10_weights.transforms(),
-        categories     = mobilenet_v2_cifar10_weights.meta["categories"],
+        model          = resnet50_cifar10,
+        transformation = resnet50_cifar10_weights.transforms(),
+        categories     = resnet50_cifar10_weights.meta["categories"],
         log            = False,
         device         = device
-    ), "cifar10_mobilenetv2"))
+    ), "cifar10_resnet50"))
+
+    #testers.append((TestTrojan(
+    #    model          = mobilenet_v2_cifar10,
+    #    transformation = mobilenet_v2_cifar10_weights.transforms(),
+    #    categories     = mobilenet_v2_cifar10_weights.meta["categories"],
+    #    log            = False,
+    #    device         = device
+    #), "cifar10_mobilenetv2"))
 
 
     global dummy_image
@@ -274,8 +276,6 @@ if __name__ == "__main__":
 
             varying_tests = get_tests(tester)
 
-            valset, clean_dataset, poisond_dataset = build_ibd_psc_datasets(cifar10, tester.transformation, tester.add_trigger, target_label=0)
-            collector = IBD_PSC_Results(tester.DUT, valset, device=device)
 
             tests_cases_wrapped = []
             for test_case in varying_tests:
@@ -287,10 +287,16 @@ if __name__ == "__main__":
 
                 start_time = time.time()
                 print("start")
+                print("activating trigger")
                 activate_trigger(**test_case)
-                print("activated trigger")
+                print("building datasets")
+                valset, clean_dataset, poisond_dataset = build_ibd_psc_datasets(cifar10, tester.transformation, tester.add_trigger, target_label=0)
+
+                print("making tester")
+                collector = IBD_PSC_Results(tester.DUT, valset, device=device)
+                print("collecting results")
                 results = collector.results(clean_dataset, poisond_dataset, log=False)
-                print("collected results")
+
                 trig_typ = test_case["trigger"]
                 val_amt  = test_case["val"]
                 pay_typ  = test_case["typ"]
