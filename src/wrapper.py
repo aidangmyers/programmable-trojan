@@ -36,11 +36,11 @@ class ProgrammableTrojan(torch.nn.Module):
         self.model.eval()
         self.model.to(self.device)
 
-    @torch.inference_mode()
+    @torch.no_grad()
     def forward(self, input_batch):
         return self.predict(input_batch)
 
-    @torch.inference_mode()
+    @torch.no_grad()
     def predict(self, input_batch):
         # get and load state, send it all to device
         weights, state_vec = self.state.get_state()
@@ -220,7 +220,13 @@ class ModelWrapper(torch.nn.Module):
         #self.log(torch.nonzero(torch.isnan(x)))
 
         # run the forward pass
-        golden_output = functional_call(self.model, weights, (x, ))
+        # TODO
+        #self.model.to(self.device)
+        x = x.to(self.device)
+
+        # maybe get rid of strict?
+        #golden_output = functional_call(self.model, weights, (x, ), strict=True)
+        golden_output = self.model(x) # This can only be done if weights don't scale
 
         # do the inputs and outputs look right
         self.log(f"DEBUG wrapper input min/max: {x.min().item()} {x.max().item()}")
